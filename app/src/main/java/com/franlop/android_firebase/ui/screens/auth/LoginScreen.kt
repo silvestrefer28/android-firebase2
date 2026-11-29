@@ -1,5 +1,6 @@
 package com.franlop.android_firebase.ui.screens.auth
 
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -30,8 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
@@ -44,28 +44,28 @@ import com.franlop.android_firebase.R
 import com.franlop.android_firebase.ui.navigation.Routes
 import com.franlop.android_firebase.ui.theme.Purple40
 import com.franlop.android_firebase.utils.AnalyticsManager
+import com.google.firebase.auth.FirebaseAuth
 
 @Composable
 fun LoginScreen(analytics: AnalyticsManager, navigation: NavController) {
-    analytics.logScreenView(screenName = Routes.Login.route)
+    analytics.LogScreenView(screenName = Routes.Login.route)
+
+    val context = LocalContext.current
+    val auth = remember { FirebaseAuth.getInstance() }
 
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
 
-
-
-
-
     Box(modifier = Modifier.fillMaxSize()) {
-        ClickableText(
-            text = AnnotatedString("¿No tienes una cuenta? Regístrate"),
+        Text(
+            text = "¿No tienes una cuenta? Regístrate",
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(40.dp),
-            onClick = {
-                navigation.navigate(Routes.SignUp.route)
-                analytics.logButtonClicked("Click: No tienes una cuenta? Regístrate")
-            },
+                .padding(40.dp)
+                .clickable {
+                    navigation.navigate(Routes.SignUp.route)
+                    analytics.logButtonClicked("Click: No tienes una cuenta? Regístrate")
+                },
             style = TextStyle(
                 fontSize = 14.sp,
                 fontFamily = FontFamily.Default,
@@ -74,6 +74,7 @@ fun LoginScreen(analytics: AnalyticsManager, navigation: NavController) {
             )
         )
     }
+
     Column(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.Center,
@@ -87,25 +88,46 @@ fun LoginScreen(analytics: AnalyticsManager, navigation: NavController) {
         Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = "Firebase Android",
-            style = TextStyle(fontSize = 30.sp))
+            style = TextStyle(fontSize = 30.sp)
+        )
         Spacer(modifier = Modifier.height(30.dp))
         TextField(
             label = { Text(text = "Correo electrónico") },
             value = email,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            onValueChange = { email = it })
+            onValueChange = { email = it }
+        )
         Spacer(modifier = Modifier.height(10.dp))
         TextField(
             label = { Text(text = "Contraseña") },
             value = password,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            onValueChange = { password = it })
+            onValueChange = { password = it }
+        )
         Spacer(modifier = Modifier.height(20.dp))
         Box(modifier = Modifier.padding(40.dp, 0.dp, 40.dp, 0.dp)) {
             Button(
                 onClick = {
-
+                    if (email.isNotBlank() && password.isNotBlank()) {
+                        analytics.logButtonClicked("Iniciar Sesión")
+                        auth.signInWithEmailAndPassword(email.trim(), password.trim())
+                            .addOnCompleteListener { task ->
+                                if (task.isSuccessful) {
+                                    navigation.navigate(Routes.Home.route) {
+                                        popUpTo(Routes.Login.route) { inclusive = true }
+                                    }
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        "Error al iniciar sesión: ${task.exception?.localizedMessage}",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                    } else {
+                        Toast.makeText(context, "Ingresa tu correo y contraseña", Toast.LENGTH_SHORT).show()
+                    }
                 },
                 shape = RoundedCornerShape(50.dp),
                 modifier = Modifier
@@ -116,12 +138,10 @@ fun LoginScreen(analytics: AnalyticsManager, navigation: NavController) {
             }
         }
         Spacer(modifier = Modifier.height(20.dp))
-        ClickableText(
-            text = AnnotatedString("¿Olvidaste tu contraseña?"),
-            onClick = {
-                navigation.navigate(Routes.ForgotPassword.route) {
-                    popUpTo(Routes.Login.route) { inclusive = true }
-                }
+        Text(
+            text = "¿Olvidaste tu contraseña?",
+            modifier = Modifier.clickable {
+                navigation.navigate(Routes.ForgotPassword.route)
                 analytics.logButtonClicked("Click: ¿Olvidaste tu contraseña?")
             },
             style = TextStyle(
@@ -136,7 +156,21 @@ fun LoginScreen(analytics: AnalyticsManager, navigation: NavController) {
         Spacer(modifier = Modifier.height(25.dp))
         SocialMediaButton(
             onClick = {
-
+                analytics.logButtonClicked("Invitado")
+                auth.signInAnonymously()
+                    .addOnCompleteListener { task ->
+                        if (task.isSuccessful) {
+                            navigation.navigate(Routes.Home.route) {
+                                popUpTo(Routes.Login.route) { inclusive = true }
+                            }
+                        } else {
+                            Toast.makeText(
+                                context,
+                                "Error al iniciar sesión anónima: ${task.exception?.localizedMessage}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
             },
             text = "Continuar como invitado",
             icon = R.drawable.ic_incognito,
@@ -145,7 +179,8 @@ fun LoginScreen(analytics: AnalyticsManager, navigation: NavController) {
         Spacer(modifier = Modifier.height(15.dp))
         SocialMediaButton(
             onClick = {
-
+                analytics.logButtonClicked("Google")
+                Toast.makeText(context, "Google Sign-In pendiente de configurar", Toast.LENGTH_SHORT).show()
             },
             text = "Continuar con Google",
             icon = R.drawable.ic_google,
@@ -154,20 +189,19 @@ fun LoginScreen(analytics: AnalyticsManager, navigation: NavController) {
     }
 }
 
-
-
 @Composable
-fun SocialMediaButton(onClick: () -> Unit, text: String, icon: Int, color: Color, ) {
-    var click by remember { mutableStateOf(false) }
+fun SocialMediaButton(onClick: () -> Unit, text: String, icon: Int, color: Color) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.padding(start = 40.dp, end = 40.dp).clickable { click = !click },
+        modifier = Modifier.padding(start = 40.dp, end = 40.dp),
         shape = RoundedCornerShape(50),
-        border = BorderStroke(width = 1.dp, color = if(icon == R.drawable.ic_incognito) color else Color.Gray),
+        border = BorderStroke(width = 1.dp, color = if (icon == R.drawable.ic_incognito) color else Color.Gray),
         color = color
     ) {
         Row(
-            modifier = Modifier.padding(start = 12.dp, end = 16.dp, top = 12.dp, bottom = 12.dp).fillMaxWidth(),
+            modifier = Modifier
+                .padding(start = 12.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
+                .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -178,8 +212,10 @@ fun SocialMediaButton(onClick: () -> Unit, text: String, icon: Int, color: Color
                 tint = Color.Unspecified
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text(text = "$text", color = if(icon == R.drawable.ic_incognito) Color.White else Color.Black)
-            click = true
+            Text(
+                text = text,
+                color = if (icon == R.drawable.ic_incognito) Color.White else Color.Black
+            )
         }
     }
 }

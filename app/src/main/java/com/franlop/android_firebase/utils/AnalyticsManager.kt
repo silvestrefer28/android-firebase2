@@ -20,7 +20,7 @@ class AnalyticsManager(context: Context) {
     }
 
     @Composable
-    fun logScreenView(screenName: String) {
+    fun LogScreenView(screenName: String) {
         DisposableEffect(Unit) {
             onDispose {
                 val params = Bundle().apply {
