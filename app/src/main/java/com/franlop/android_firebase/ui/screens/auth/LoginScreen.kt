@@ -45,6 +45,7 @@ import com.franlop.android_firebase.ui.navigation.Routes
 import com.franlop.android_firebase.ui.theme.Purple40
 import com.franlop.android_firebase.utils.AnalyticsManager
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 
 @Composable
 fun LoginScreen(analytics: AnalyticsManager, navigation: NavController) {
@@ -185,6 +186,21 @@ fun LoginScreen(analytics: AnalyticsManager, navigation: NavController) {
             text = "Continuar con Google",
             icon = R.drawable.ic_google,
             color = Color(0xFFF1F1F1)
+        )
+        Spacer(modifier = Modifier.height(15.dp))
+        Text(
+            text = "Forzar cierre (Crashlytics)",
+            modifier = Modifier.clickable {
+                FirebaseCrashlytics.getInstance().setCustomKey("login_error_key", "test_crash_login")
+                FirebaseCrashlytics.getInstance().log("User clicked force crash from LoginScreen")
+                throw RuntimeException("Test Crash from LoginScreen")
+            },
+            style = TextStyle(
+                fontSize = 14.sp,
+                fontFamily = FontFamily.Default,
+                textDecoration = TextDecoration.Underline,
+                color = Color.Red
+            )
         )
     }
 }
